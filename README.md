@@ -47,7 +47,10 @@ A local-first code security analysis MVP with a React + Vite frontend and FastAP
 | Generic Regex | `GEN-SQL-001` | SQL string interpolation / concatenation | High |
 | Generic Regex | `GEN-HTTP-001` | Plain `http://` URL | Low |
 
-## Run Locally
+## Requirements
+Python 3.10+ and Node.js 18+.
+
+## Run Locally (Two Terminals)
 
 ### 1. Backend
 ```bash
@@ -58,12 +61,12 @@ python -m venv .venv
 pip install -r requirements.txt
 uvicorn main:app --reload --host 127.0.0.1 --port 8000
 ```
-- Health check: `http://127.0.0.1:8000/api/health`
-- Interactive OpenAPI docs: `http://127.0.0.1:8000/docs`
-- Rules summary: `http://127.0.0.1:8000/api/rules`
+- Health check: http://127.0.0.1:8000/api/health
+- Interactive OpenAPI docs: http://127.0.0.1:8000/docs
+- Rules summary: http://127.0.0.1:8000/api/rules
 
 Optional environment variable:
-- `ALLOWED_ORIGINS` — comma-separated list of additional CORS origins appended to the default allow-list (which already includes `https://hollow-knight-ash-416c.vercel.app`, `localhost:5173`, and `127.0.0.1:5173`).
+- `ALLOWED_ORIGINS` — comma-separated list of additional CORS origins appended to the default allow-list (which already includes `https://hollow-knight-ash-416c.vercel.app`, `http://localhost:5173`, and `http://127.0.0.1:5173`).
 
 ### 2. Frontend
 ```bash
@@ -71,10 +74,39 @@ cd frontend
 npm install
 npm run dev
 ```
-Open `http://localhost:5173`. To point at a remote backend, create `frontend/.env` with:
+Open the URL printed by Vite, normally http://localhost:5173.
+
+If the backend is hosted somewhere else, create `frontend/.env` with:
 ```env
-VITE_API_URL=https://your-backend-url
+VITE_API_URL=http://127.0.0.1:8000
 ```
+Restart Vite after changing this value.
+
+## Demonstrate End-to-End
+1. Start the backend and confirm `/api/health` returns `{"status":"ok",...}`.
+2. Start the frontend and open http://localhost:5173.
+3. Load demo code (preloaded) and click **Analyze code**.
+4. The UI sends `POST /api/analyze` with JSON `{code, language, filename}`.
+5. The backend validates input, parses Python with `ast` (or applies generic patterns), calculates finding counts and a heuristic score, and returns JSON.
+6. The frontend renders score, risk, severity counts, line numbers, explanation, and recommendation.
+7. Click **Export JSON** to download the report.
+
+## Inspect Backend Directly
+Open http://127.0.0.1:8000/docs, expand `POST /api/analyze`, click **Try it out**, and use:
+```json
+{
+  "code": "import subprocess\nsubprocess.run(user_input, shell=True)",
+  "filename": "demo.py",
+  "language": "python"
+}
+```
+Or from a terminal:
+```bash
+curl -X POST http://127.0.0.1:8000/api/analyze \
+  -H "Content-Type: application/json" \
+  -d '{"code":"import subprocess\\nsubprocess.run(user_input, shell=True)","filename":"demo.py","language":"python"}'
+```
+The response includes `analysis_id`, `score`, `risk`, `summary`, `findings`, line numbers, recommendations, engine name, and analysis duration.
 
 ## API Endpoints
 - `GET /` — service metadata
@@ -88,6 +120,10 @@ From `backend/` (requires `pytest` and `httpx` installed alongside `requirements
 ```bash
 pytest -v
 ```
+
+## Freemium Presentation
+- **Free / Community:** local scanning, findings, severity, explanations, JSON export.
+- **Future paid tier (not implemented):** team workspaces, history, CI integration, policy packs, and advanced AI explanations. Do not claim these are present in this MVP.
 
 ## Security & Limitations
 - Do not paste real secrets or production source code into a public demo.
