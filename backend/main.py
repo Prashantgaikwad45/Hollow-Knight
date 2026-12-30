@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ast
+import os
 import re
 import time
 import uuid
@@ -24,12 +25,20 @@ app = FastAPI(
     description="Hollow Knight static code security analyzer"
 )
 
-ALLOWED_ORIGINS = [
+DEFAULT_ALLOWED_ORIGINS = [
+    "https://hollow-knight-ash-416c.vercel.app",
     "https://hollow-knight-g7k7v90fb-ash-416c.vercel.app",
     "https://hollow-knight-one-peach.vercel.app",
     "http://localhost:5173",
     "http://127.0.0.1:5173",
 ]
+
+_extra_origins = [
+    origin.strip()
+    for origin in os.getenv("ALLOWED_ORIGINS", "").split(",")
+    if origin.strip()
+]
+ALLOWED_ORIGINS = list(dict.fromkeys(DEFAULT_ALLOWED_ORIGINS + _extra_origins))
 
 app.add_middleware(
     CORSMiddleware,
@@ -363,6 +372,12 @@ def analyze_python(code: str) -> list[dict[str, Any]]:
         for match in re.finditer(pattern, code, flags):
 
             line_number = code.count("\n", 0, match.start()) + 1
+
+            if rule == "PY-SECRET-002" and any(
+                item["rule"] == "PY-SECRET-001" and item["line"] == line_number
+                for item in findings
+            ):
+                continue
 
             findings.append(
                 finding(
